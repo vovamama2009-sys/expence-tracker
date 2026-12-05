@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Expense Tracker — Учёт расходов</title>
+  <link rel="stylesheet" href="/static/style.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+  <div class="app">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="logo">
+        <span class="logo-icon">💰</span>
+        <span class="logo-text">Expense</span>
+      </div>
+      <nav class="nav">
+        <button class="nav-item active" data-page="overview">
+          <span>📊</span> Обзор
+        </button>
+        <button class="nav-item" data-page="transactions">
+          <span>💳</span> Транзакции
+        </button>
+        <button class="nav-item" data-page="categories">
+          <span>🏷</span> Категории
+        </button>
+        <button class="nav-item" data-page="settings">
+          <span>⚙️</span> Настройки
+        </button>
+      </nav>
+      <div class="sidebar-footer">
+        <div class="status" id="api-status">● API online</div>
+      </div>
+    </aside>
+
+    <!-- Main content -->
+    <main class="main">
+      <!-- Overview -->
+      <section id="page-overview" class="page active">
+        <header class="page-header">
+          <h1>Обзор</h1>
+          <div class="period-selector">
+            <input type="date" id="overview-from" />
+            <span>—</span>
+            <input type="date" id="overview-to" />
+            <button class="btn btn-primary" onclick="loadOverview()">Показать</button>
+          </div>
+        </header>
+
+        <div class="cards" id="summary-cards">
+          <div class="card income">
+            <div class="card-label">Доходы</div>
+            <div class="card-value" id="total-income">—</div>
+          </div>
+          <div class="card expense">
+            <div class="card-label">Расходы</div>
+            <div class="card-value" id="total-expense">—</div>
+          </div>
+          <div class="card balance">
+            <div class="card-label">Баланс</div>
+            <div class="card-value" id="balance">—</div>
+          </div>
+          <div class="card tax">
+            <div class="card-label">Налог</div>
+            <div class="card-value" id="tax-amount">—</div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h2>По категориям</h2>
+          <div id="by-category" class="category-bars"></div>
+        </div>
+      </section>
+
+      <!-- Transactions -->
+      <section id="page-transactions" class="page">
+        <header class="page-header">
+          <h1>Транзакции</h1>
+          <button class="btn btn-primary" onclick="openTxModal()">+ Добавить</button>
+        </header>
+
+        <div class="filters">
+          <select id="tx-filter-type">
+            <option value="">Все типы</option>
+            <option value="income">Доходы</option>
+            <option value="expense">Расходы</option>
+          </select>
+          <button class="btn btn-secondary" onclick="loadTransactions()">Фильтр</button>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Дата</th>
+                <th>Тип</th>
+                <th>Категория</th>
+                <th>Сумма</th>
+                <th>Комментарий</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="tx-table-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Categories -->
+      <section id="page-categories" class="page">
+        <header class="page-header">
+          <h1>Категории</h1>
+          <button class="btn btn-primary" onclick="openCatModal()">+ Добавить</button>
+        </header>
+        <div class="categories-grid" id="categories-grid"></div>
+      </section>
+
+      <!-- Settings -->
+      <section id="page-settings" class="page">
+        <header class="page-header">
+          <h1>Настройки</h1>
+        </header>
+        <div class="panel settings-panel">
+          <div class="setting-row">
+            <div>
+              <div class="setting-title">Расчёт налогов</div>
+              <div class="setting-desc">Включить автоматический расчёт налога с доходов</div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="tax-enabled" onchange="saveSettings()" />
+              <span class="slider"></span>
+            </label>
+          </div>
+          <div class="setting-row">
+            <div>
+              <div class="setting-title">Ставка налога</div>
+              <div class="setting-desc">Процент от доходов (например 0.13 = 13%)</div>
+            </div>
+            <div class="input-group">
+              <input type="number" id="tax-rate" step="0.01" min="0" max="1" value="0.13" />
+              <button class="btn btn-secondary" onclick="saveSettings()">Сохранить</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Transaction Modal -->
+  <div class="modal" id="tx-modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 id="tx-modal-title">Новая транзакция</h2>
+        <button class="modal-close" onclick="closeTxModal()">×</button>
+      </div>
+      <form id="tx-form" onsubmit="saveTransaction(event)">
+        <input type="hidden" id="tx-id" />
+        <div class="form-group">
+          <label>Тип</label>
+          <select id="tx-type" required onchange="filterCategoriesByType()">
+            <option value="expense">Расход</option>
+            <option value="income">Доход</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Сумма</label>
+          <input type="number" id="tx-amount" step="0.01" min="0.01" required />
+        </div>
+        <div class="form-group">
+          <label>Категория</label>
+          <select id="tx-category" required></select>
+        </div>
+        <div class="form-group">
+          <label>Дата</label>
+          <input type="date" id="tx-date" required />
+        </div>
+        <div class="form-group">
+          <label>Комментарий</label>
+          <input type="text" id="tx-comment" placeholder="Необязательно" />
+        </div>
+        <div class="form-actions">
+          <button type="button" class="btn btn-secondary" onclick="closeTxModal()">Отмена</button>
+          <button type="submit" class="btn btn-primary">Сохранить</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Category Modal -->
+  <div class="modal" id="cat-modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 id="cat-modal-title">Новая категория</h2>
+        <button class="modal-close" onclick="closeCatModal()">×</button>
+      </div>
+      <form id="cat-form" onsubmit="saveCategory(event)">
+        <input type="hidden" id="cat-id" />
+        <div class="form-group">
+          <label>Название</label>
+          <input type="text" id="cat-name" required maxlength="100" />
+        </div>
+        <div class="form-group">
+          <label>Тип</label>
+          <select id="cat-type" required>
+            <option value="expense">Расход</option>
+            <option value="income">Доход</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Цвет</label>
+          <input type="color" id="cat-color" value="#6366f1" />
+        </div>
+        <div class="form-actions">
+          <button type="button" class="btn btn-secondary" onclick="closeCatModal()">Отмена</button>
+          <button type="submit" class="btn btn-primary">Сохранить</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
